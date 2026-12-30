@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zakupy na sylwestra 2026/2027</title>
+<style>
+:root{--bg:#0f172a;--card:#fff;--ink:#1e293b;--mute:#64748b;--line:#e2e8f0;--acc:#f59e0b;--acc2:#d97706;--ok:#16a34a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
+background:radial-gradient(circle at 20% 0%,#312e81 0,transparent 45%),radial-gradient(circle at 90% 10%,#7c2d12 0,transparent 40%),var(--bg);padding:2rem 1rem}
+.wrap{max-width:760px;margin:0 auto}
+header{text-align:center;color:#fff;margin-bottom:1.5rem}
+header .emoji{font-size:2.4rem;letter-spacing:.3rem}
+h1{margin:.3rem 0 0;font-size:1.7rem;font-weight:700}
+header p{margin:.4rem 0 0;color:#cbd5e1;font-size:.95rem}
+.card{background:var(--card);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.3);padding:1.2rem}
+#status{min-height:1.3em;font-size:.85rem;color:var(--mute);margin-bottom:.5rem}
+#status.err{color:#dc2626}
+table{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden;border:1px solid var(--line);border-radius:12px}
+th{background:#f8fafc;text-align:left;font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);padding:.7rem .8rem}
+td{padding:.6rem .8rem;border-top:1px solid var(--line);vertical-align:middle}
+tbody tr:hover{background:#fffbeb}
+.what{font-weight:600}
+.who{display:flex;gap:.4rem;align-items:center}
+.who input{flex:1;min-width:0}
+.empty{text-align:center;color:var(--mute);padding:1.5rem}
+input{font:inherit;padding:.5rem .7rem;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus{outline:2px solid var(--acc);border-color:var(--acc)}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:.5rem .8rem;font-weight:600;transition:.15s}
+.save{background:#ecfdf5;color:var(--ok)}.save:hover{background:#d1fae5}
+.del{background:transparent;color:#94a3b8;padding:.5rem}.del:hover{color:#dc2626;background:#fef2f2}
+.add{display:flex;gap:.5rem;margin-top:1rem}
+.add input{flex:1}
+#addBtn{background:var(--acc);color:#fff;padding:.5rem 1.1rem}#addBtn:hover{background:var(--acc2)}
+@media(max-width:560px){td,th{padding:.5rem}.who{flex-direction:column;align-items:stretch}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div class="emoji">🎆🥂🎉</div>
+<h1>zakupy na sylwestra 2026/2027</h1>
+<p>Dopisz, co trzeba kupić, i wpisz się przy tym, co bierzesz na siebie.</p>
+</header>
+<div class="card">
+<div id="status">Ładowanie…</div>
+<table>
+<thead><tr><th>Co kupić</th><th>Kto kupi</th><th style="width:3rem"></th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<div class="add">
+<input id="newItem" placeholder="Nowa pozycja, np. szampan" maxlength="200">
+<button id="addBtn">Dodaj</button>
+</div>
+</div>
+</div>
+<script>
+const SUPABASE_URL="https://vpodooltyrzyglcxjclc.supabase.co";
+const SUPABASE_KEY="sb_publishable_ASrbz0P4q3ukNXyeiatQ-w_BAX2iG4l";
+const LIST=new URLSearchParams(location.search).get("lista")||"sylwester";
+const $=s=>document.querySelector(s), status=$("#status");
+let items=[];
+
+function setStatus(t,err){status.textContent=t;status.className=err?"err":"";}
+async function rpc(fn,args){
+  const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/"+fn,{
+    method:"POST",
+    headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY},
+    body:JSON.stringify(args)
+  });
+  const j=await r.json().catch(()=>null);
+  if(!r.ok) throw new Error((j&&j.message)||r.status);
+  return j;
+}
+async function act(fn,args){
+  try{ items=await rpc(fn,args); setStatus(""); }
+  catch(e){ setStatus("Błąd: "+e.message,true); }
+  render();
+}
+async function refresh(){
+  try{ items=await rpc("get_list",{p_id:LIST}); setStatus(""); render(); }
+  catch(e){ setStatus("Błąd: "+e.message,true); }
+}
+function render(){
+  const tb=$("#rows"); tb.innerHTML="";
+  if(!items.length){
+    const tr=document.createElement("tr"), td=document.createElement("td");
+    td.colSpan=3; td.className="empty"; td.textContent="Lista jest pusta. Dodaj pierwszą pozycję poniżej.";
+    tr.append(td); tb.append(tr); return;
+  }
+  items.forEach(it=>{
+    const tr=document.createElement("tr");
+    const a=document.createElement("td"); a.className="what"; a.textContent=it.what;
+    const b=document.createElement("td");
+    const w=document.createElement("div"); w.className="who";
+    const inp=document.createElement("input"); inp.value=it.who||""; inp.placeholder="wpisz imię"; inp.maxLength=100;
+    const ok=document.createElement("button"); ok.className="save"; ok.textContent="Zapisz";
+    const save=()=>act("set_who",{p_id:LIST,p_what:it.what,p_who:inp.value});
+    ok.onclick=save;
+    inp.addEventListener("keydown",e=>{if(e.key==="Enter")save();});
+    w.append(inp,ok); b.append(w);
+    const c=document.createElement("td");
+    const del=document.createElement("button"); del.className="del"; del.title="Usuń"; del.textContent="✕";
+    del.onclick=()=>{
+      const p=prompt("Hasło do usunięcia:"); if(p===null) return;
+      act("remove_item",{p_id:LIST,p_what:it.what,p_password:p});
+    };
+    c.append(del);
+    tr.append(a,b,c); tb.append(tr);
+  });
+}
+$("#addBtn").onclick=()=>{
+  const v=$("#newItem").value.trim(); if(!v) return;
+  $("#newItem").value="";
+  act("add_item",{p_id:LIST,p_what:v});
+};
+$("#newItem").addEventListener("keydown",e=>{if(e.key==="Enter")$("#addBtn").click();});
+refresh();
+setInterval(()=>{ if(!document.activeElement||document.activeElement.tagName!=="INPUT") refresh(); },10000);
+</script>
+</body>
+</html>
