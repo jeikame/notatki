@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zakupy na sylwestra 2026/2027</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem;color:#222}
+h1{font-size:1.5rem}
+table{width:100%;border-collapse:collapse;margin:1rem 0}
+th,td{border:1px solid #ccc;padding:.5rem;text-align:left}
+th{background:#f3f3f3}
+input{padding:.4rem;font:inherit;box-sizing:border-box}
+td input{width:65%}
+button{padding:.4rem .7rem;font:inherit;cursor:pointer}
+.add{display:flex;gap:.5rem}.add input{flex:1}
+#status{color:#777;font-size:.85rem;min-height:1.2em}
+</style>
+</head>
+<body>
+<h1>zakupy na sylwestra 2026/2027</h1>
+<div id="status">Ładowanie…</div>
+<table>
+<thead><tr><th>Co kupić</th><th>Kto kupi</th><th></th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<div class="add">
+<input id="newItem" placeholder="Nowa pozycja: co kupić">
+<button id="addBtn">Dodaj wiersz</button>
+</div>
+<script>
+const SUPABASE_URL="https://TWOJ-PROJEKT.supabase.co";
+const SUPABASE_KEY="TWOJ_PUBLISHABLE_LUB_ANON_KEY";
+const LIST=new URLSearchParams(location.search).get("lista")||"sylwester";
+const $=s=>document.querySelector(s), status=$("#status");
+let items=[];
+
+async function rpc(fn,args){
+  const r=await fetch(SUPABASE_URL+"/rest/v1/rpc/"+fn,{
+    method:"POST",
+    headers:{"Content-Type":"application/json",apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY},
+    body:JSON.stringify(args)
+  });
+  const j=await r.json().catch(()=>null);
+  if(!r.ok) throw new Error((j&&j.message)||r.status);
+  return j;
+}
+async function act(fn,args){
+  try{ items=await rpc(fn,args); status.textContent=""; }
+  catch(e){ status.textContent="Błąd: "+e.message; }
+  render();
+}
+async function refresh(){
+  try{ items=await rpc("get_list",{p_id:LIST}); status.textContent=""; render(); }
+  catch(e){ status.textContent="Błąd: "+e.message; }
+}
+function render(){
+  const tb=$("#rows"); tb.innerHTML="";
+  items.forEach(it=>{
+    const tr=document.createElement("tr");
+    const a=document.createElement("td"); a.textContent=it.what;
+    const b=document.createElement("td");
+    const inp=document.createElement("input"); inp.value=it.who||""; inp.placeholder="wpisz imię";
+    const ok=document.createElement("button"); ok.textContent="Zapisz";
+    ok.onclick=()=>act("set_who",{p_id:LIST,p_what:it.what,p_who:inp.value});
+    b.append(inp," ",ok);
+    const c=document.createElement("td");
+    const del=document.createElement("button"); del.textContent="Usuń";
+    del.onclick=()=>{
+      const p=prompt("Hasło do usunięcia:"); if(p===null) return;
+      act("remove_item",{p_id:LIST,p_what:it.what,p_password:p});
+    };
+    c.append(del);
+    tr.append(a,b,c); tb.append(tr);
+  });
+}
+$("#addBtn").onclick=()=>{
+  const v=$("#newItem").value.trim(); if(!v) return;
+  $("#newItem").value="";
+  act("add_item",{p_id:LIST,p_what:v});
+};
+$("#newItem").addEventListener("keydown",e=>{if(e.key==="Enter")$("#addBtn").click();});
+refresh();
+setInterval(()=>{ if(!document.activeElement||document.activeElement.tagName!=="INPUT") refresh(); },10000);
+</script>
+</body>
+</html>
